@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Scanner Ações B3 - Final</title>
+<style>
+body { font-family: Arial, sans-serif; background:#f4f6f8; text-align:center; padding:20px; }
+h1 { color:#333; margin-bottom:10px; }
+textarea { width:60%; height:100px; margin:10px; font-size:16px; }
+button { padding:10px 20px; margin:10px; font-size:16px; cursor:pointer; background:#4CAF50; color:white; border:none; border-radius:5px; }
+button:hover { background:#45a049; }
+table { width:95%; margin:20px auto; border-collapse:collapse; background:#fff; box-shadow:0 2px 8px rgba(0,0,0,0.1); }
+th, td { padding:10px; border:1px solid #ddd; text-align:center; }
+th { background:#f0f0f0; }
+.compra { color:green; font-weight:bold; }
+.venda { color:red; font-weight:bold; }
+.manter { color:orange; font-weight:bold; }
+.loading { text-align:center; font-size:18px; color:#555; }
+</style>
+</head>
+<body>
+
+<h1>📊 Scanner de Ações B3 - Final</h1>
+<p>Digite os tickers separados por vírgula (ex: PETR4,VALE3,BBAS3):</p>
+<textarea id="tickers">PETR4,VALE3,BBAS3</textarea><br>
+<button onclick="analisar()">🔎 Analisar</button>
+
+<div id="status" class="loading"></div>
+
+<table id="resultado">
+<thead>
+<tr>
+<th>Ticker</th>
+<th>Preço</th>
+<th>P/L</th>
+<th>ROE</th>
+<th>DY</th>
+<th>Sinal</th>
+</tr>
+</thead>
+<tbody></tbody>
+</table>
+
+<script>
+async function analisar(){
+  const lista = document.getElementById("tickers").value.split(",");
+  const tbody = document.querySelector("#resultado tbody");
+  const statusDiv = document.getElementById("status");
+  tbody.innerHTML = "";
+  statusDiv.textContent = "🔄 Analisando...";
+
+  let linhas = [];
+  for(let t of lista){
+    let ticker = t.trim().toUpperCase();
+    try {
+      const url = `https://brapi.dev/api/quote/${ticker}?fundamental=true`;
+      const resp = await fetch(url);
+      const data = await resp.json();
+
+      if(!data || !data.results || data.results.length===0){ 
+        linhas.push(`<tr><td colspan='6'>❌ Erro: ${ticker}</td></tr>`); 
+        continue; 
+      }
+
+      let acao = data.results[0];
+      let preco = acao.regularMarketPrice || "--";
+      let pl = acao.priceEarningsRatio ? acao.priceEarningsRatio.toFixed(2) : "--";
+      let roe = acao.returnOnEquity ? (acao.returnOnEquity*100).toFixed(2)+"%" : "--";
+      let dy = acao.dividendYield ? (acao.dividendYield*100).toFixed(2)+"%" : "--";
+
+      let sinal="MANTER", classe="manter";
+      if(pl !== "--" && roe !== "--" && dy !== "--"){
+        if(pl < 15 && parseFloat(roe) > 10 && parseFloat(dy) > 3){
+          sinal="COMPRA FORTE"; classe="compra";
+        } else if(pl > 25 && parseFloat(roe) < 5){
+          sinal="VENDA"; classe="venda";
+        }
+      }
+
+      linhas.push(`<tr class='${classe}'>
+        <td>${ticker}</td>
+        <td>${preco}</td>
+        <td>${pl}</td>
+        <td>${roe}</td>
+        <td>${dy}</td>
+        <td><b>${sinal}</b></td>
+      </tr>`);
+
+    } catch(e){
+      linhas.push(`<tr><td colspan='6'>❌ Erro ao processar: ${ticker}</td></tr>`);
+      console.error(`Erro ao buscar ${ticker}:`, e);
+    }
+  }
+
+  tbody.innerHTML = linhas.join("");
+  statusDiv.textContent = "✅ Análise concluída!";
+}
+</script>
+
+</body>
+</html>
